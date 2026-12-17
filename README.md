@@ -5,7 +5,7 @@
 ![XGBoost](https://img.shields.io/badge/XGBoost-000000?style=for-the-badge&logo=xgboost&logoColor=white)
 ![Scikit-Learn](https://img.shields.io/badge/scikit--learn-%23F7931E.svg?style=for-the-badge&logo=scikit-learn&logoColor=white)
 
-An end-to-end Machine Learning solution for predicting football match outcomes (Home Win, Draw, Away Win) with high precision. This project features a professional ML pipeline, advanced feature engineering, and a premium interactive dashboard designed for sports analysts and data professionals.
+An end-to-end Machine Learning solution for estimating the probabilities of home wins, draws, and away wins. This project features a professional ML pipeline, advanced feature engineering, and a premium interactive dashboard designed for sports analysts and data professionals.
  
 **🔗 [Live Demo - View the Platform](https://pl-match-prediction.streamlit.app/)**
  
@@ -56,7 +56,7 @@ An end-to-end Machine Learning solution for predicting football match outcomes (
 
 ### 1. Clone the repository
 ```bash
-git clone https://github.com/yourusername/football-match-prediction.git
+git clone https://github.com/mohammedrafeeq-dev/football-match-prediction.git
 cd football-match-prediction
 ```
 
@@ -79,15 +79,19 @@ streamlit run app.py
 
 ## 📊 Results
 
-The system currently uses **XGBoost** as its champion model, achieving an accuracy of **53.6%** on unseen Premier League test data. This represents a significant improvement over baseline random guessing (33%) and matches the performance of high-end sports analytics models.
+Rerunning the pipeline above selected **XGBoost**: **53.65% accuracy (235/438)**. The baseline predicted the most common outcome in the training set (home win) for every holdout match and scored **47.49% (208/438)**. The difference was **6.16 percentage points** on the same holdout.
+
+The [Football-Data.co.uk](https://www.football-data.co.uk/) Premier League CSVs supplied 380 matches each for 2018/19, 2019/20, 2020/21, 2021/22, 2022/23 and 2023/24: 2,280 match rows, of which 2,190 had the required rolling features (330, 365, 370, 375, 375 and 375 per season, respectively). The chronological 80/20 split used 1,752 training matches through April 25, 2023 and 438 holdout matches from April 26, 2023 through May 19, 2024 (63 from 2022/23 and 375 from 2023/24).
+
+This holdout was also used to pick the winner from four models, so the score is not an independent test of the selected model. The run used Python 3.10.12, pandas 2.3.3, NumPy 2.2.6, scikit-learn 1.5.2, XGBoost 3.2.0 and LightGBM 4.7.0; no hyperparameters were changed. `src.train_model.load_and_split_data` reproduces the split; the baseline is the share of `y_test` equal to `y_train.mode().iat[0]`.
 
 ## 🧠 Machine Learning Workflow
 
-1. **Data Acquisition**: Automated scraping of 2,280+ matches across 6 EPL seasons.
+1. **Data Acquisition**: Download of Premier League season CSVs from Football-Data.co.uk.
 2. **Preprocessing**: Handling missing values, date parsing, and chronological sorting.
 3. **Engineering**: Creating "Team Perspective" datasets to calculate rolling averages and momentum.
-4. **Training**: Using a chronological split (80/20) to prevent data leakage.
-5. **Hyper-tuning**: Optimizing learning rates and tree depth for maximum generalization.
+4. **Training**: Fit models on the earliest 80% of engineered rows.
+5. **Model Selection**: Compare the four configured classifiers on the latest 20% of rows.
 
 ## 🌟 Project Status
 
