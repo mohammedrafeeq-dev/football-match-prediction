@@ -6,6 +6,8 @@ import plotly.graph_objects as go
 import joblib
 import os
 from datetime import datetime
+from html import escape
+from numbers import Real
 from src.predict import MatchPredictor, get_latest_team_stats
 
 # Page Configuration
@@ -29,15 +31,31 @@ def load_resources():
     try:
         model = joblib.load('models/best_model.pkl')
         feature_cols = joblib.load('models/feature_cols.pkl')
-        metadata = joblib.load('models/model_metadata.pkl')
         df = pd.read_csv('data/engineered_matches.csv')
         raw_df = pd.read_csv('data/matches.csv')
-        return model, feature_cols, metadata, df, raw_df
+        return model, feature_cols, df, raw_df
     except Exception as e:
         st.error(f"Error loading resources: {e}")
-        return None, None, None, None, None
+        return None, None, None, None
 
-model, feature_cols, metadata, df, raw_df = load_resources()
+@st.cache_resource
+def load_metadata():
+    try:
+        metadata = joblib.load('models/model_metadata.pkl')
+    except Exception:
+        return None
+    if not isinstance(metadata, dict):
+        return None
+    name, accuracy = metadata.get('best_model_name'), metadata.get('accuracy')
+    if (not isinstance(metadata.get('all_results', {}), dict) or
+            not isinstance(name, str) or not name.strip() or
+            not isinstance(accuracy, Real) or isinstance(accuracy, bool) or
+            not 0 <= accuracy <= 1):
+        return None
+    return metadata
+
+model, feature_cols, df, raw_df = load_resources()
+metadata = load_metadata()
 
 # Navigation
 st.sidebar.image("https://cdn-icons-png.flaticon.com/512/33/33736.png", width=100)
@@ -53,32 +71,37 @@ if page == "Home":
         </div>
     """, unsafe_allow_html=True)
     
+    accuracy = f"{metadata['accuracy']:.2%}" if metadata else "Evaluation unavailable"
+    model_name = escape(metadata['best_model_name']) if metadata else "Unavailable"
+    match_count = f"{len(raw_df):,}" if raw_df is not None else "Unavailable"
+    season_count = (
+        f"{raw_df['Season'].nunique()} Premier League seasons"
+        if raw_df is not None and 'Season' in raw_df else "Season count unavailable"
+    )
+
     col1, col2, col3 = st.columns(3)
-    
     with col1:
-        st.markdown("""
+        st.markdown(f"""
             <div class="metric-card">
-                <div class="metric-label">Predictive Accuracy</div>
-                <div class="metric-value">53.6%</div>
-                <p style='color: #22c55e;'>+20.3% vs Baseline</p>
+                <div class="metric-label">Holdout Accuracy</div>
+                <div class="metric-value">{accuracy}</div>
             </div>
         """, unsafe_allow_html=True)
-        
+
     with col2:
-        st.markdown("""
+        st.markdown(f"""
             <div class="metric-card">
-                <div class="metric-label">Matches Analyzed</div>
-                <div class="metric-value">2,280+</div>
-                <p style='color: #3b82f6;'>5 Premier League Seasons</p>
+                <div class="metric-label">Historical Matches</div>
+                <div class="metric-value">{match_count}</div>
+                <p style='color: #3b82f6;'>{season_count}</p>
             </div>
         """, unsafe_allow_html=True)
-        
+
     with col3:
-        st.markdown("""
+        st.markdown(f"""
             <div class="metric-card">
-                <div class="metric-label">AI Engine</div>
-                <div class="metric-value">XGBoost</div>
-                <p style='color: #94a3b8;'>Hyper-tuned Classifier</p>
+                <div class="metric-label">Selected Model</div>
+                <div class="metric-value">{model_name}</div>
             </div>
         """, unsafe_allow_html=True)
 
@@ -88,7 +111,7 @@ if page == "Home":
     st.write("""
     This platform leverages state-of-the-art Machine Learning to predict the outcomes of English Premier League matches. 
     By analyzing historical performance, team form, and head-to-head statistics, our AI engine provides probabilities 
-    for Home Wins, Draws, and Away Wins with high precision.
+    for home wins, draws, and away wins.
     """)
     
     st.subheader("How it works")
@@ -248,10 +271,12 @@ elif page == "Model Hub":
             
         with col2:
             st.write("#### Comparison Across Architectures")
-            all_res = pd.DataFrame(list(metadata['all_results'].items()), columns=['Model', 'Accuracy'])
+            all_res = pd.DataFrame(list(metadata.get('all_results', {}).items()), columns=['Model', 'Accuracy'])
             fig_comp = px.bar(all_res, x='Accuracy', y='Model', orientation='h', color='Accuracy',
                               color_continuous_scale='Viridis')
             st.plotly_chart(fig_comp, use_container_width=True)
+    else:
+        st.info("Evaluation unavailable")
 
 # --- PAGE: ABOUT ---
 elif page == "About":
